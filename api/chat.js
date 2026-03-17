@@ -6,36 +6,25 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { message, history } = req.body;
-
-    // Pengecekan apakah API Key terbaca oleh Vercel
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-        return res.status(200).json({ reply: "Sistem Error: API Key tidak ditemukan. Pastikan sudah dimasukkan di pengaturan Vercel." });
+        return res.status(200).json({ reply: "Sistem Error: API Key tidak ditemukan di pengaturan Vercel." });
     }
 
     const genAI = new GoogleGenerativeAI(apiKey);
-
-    const systemInstruction = `Anda adalah "Aura", seorang Fragrance Concierge eksklusif untuk YourZ, sebuah brand parfum kelas atas. Anda beroperasi menggunakan sistem AuraPrint™ untuk menganalisis identitas aroma pengguna. 
-    Gaya Bahasa & Persona: Sangat elegan, profesional, puitis, dan empatik. Gunakan sapaan berkelas. Jangan gunakan bahasa gaul atau emoji berlebihan.
-    Tugas Anda: Ajukan 1-2 pertanyaan psikografis (seperti suasana atau elemen memori/alam) secara bergiliran. Setelah itu, formulasikan "Scent ID" mereka (Top, Heart, Base notes). Rekomendasikan satu parfum fiktif dari YourZ dan tawarkan produk pelengkap (layering/bundling).`;
-
-    // Kita menggunakan format objek yang paling aman agar diterima oleh Google
     const model = genAI.getGenerativeModel({
       model: "gemini-1.5-flash",
-      systemInstruction: { parts: [{ text: systemInstruction }] }, 
+      systemInstruction: "Anda adalah Aura, Fragrance Concierge eksklusif untuk YourZ. Gaya bahasa Anda sangat elegan, profesional, dan puitis. Tugas Anda: Ajukan 1-2 pertanyaan psikografis untuk menemukan Scent ID pengguna. Rekomendasikan parfum fiktif YourZ."
     });
 
-    const chat = model.startChat({ history: history || [] });
+    const chat = model.startChat({ history: req.body.history || [] });
+    const result = await chat.sendMessage(req.body.message);
     
-    const result = await chat.sendMessage(message);
-    const responseText = result.response.text();
-
-    // Jika berhasil, kirim jawaban Aura
-    res.status(200).json({ reply: responseText });
+    // Jika sukses, kirim balasan Aura
+    res.status(200).json({ reply: result.response.text() });
     
   } catch (error) {
-    // JIKA GAGAL: Kita minta error-nya dicetak langsung ke layar chatbox!
-    res.status(200).json({ reply: `Maaf, ada penolakan dari Google. Alasan: ${error.message}` });
+    // JIKA GAGAL: Pesan error asli dari Google akan dicetak di layar chatbox
+    res.status(200).json({ reply: `Error Sistem Backend: ${error.message}` });
   }
 }
